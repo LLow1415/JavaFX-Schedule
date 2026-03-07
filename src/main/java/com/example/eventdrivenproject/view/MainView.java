@@ -1,11 +1,9 @@
 package com.example.eventdrivenproject.view;
 
 import com.example.eventdrivenproject.controller.MainController;
-import com.example.eventdrivenproject.model.MainModel;
+import com.example.eventdrivenproject.model.Client;
 import javafx.application.Application;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
 import javafx.geometry.Pos;
@@ -20,10 +18,9 @@ import java.io.IOException;
 import java.util.List;
 
 public class MainView extends Application {
-    private boolean mainView = true;
     @Override
     public void start(Stage stage) throws IOException {
-        MainModel model = new MainModel();
+        Client model = new Client();
         MainController controller = new MainController(model, this);
 
         //Port Stuff
@@ -41,7 +38,7 @@ public class MainView extends Application {
         HBox buttonBox = new HBox();
         outputBox.getChildren().add(connectionView);
 
-        String actions[] = {"Add", "Remove", "Display", "Other"};
+        String actions[] = {"Add", "Remove", "Display", "Switch"};
         ComboBox action = new ComboBox(FXCollections.observableArrayList(actions));
         TilePane actionBG = new TilePane(action);
 
@@ -84,40 +81,31 @@ public class MainView extends Application {
         EventHandler<ActionEvent> sendEvent = new EventHandler<ActionEvent>() {
             public void handle(ActionEvent e) {
                 String choice = action.getValue().toString();
-                //Doesn't work if not all is filled in, to be fixed
+                //Get choice, and send the message based on that, this avoids having to worry about whether boxes are blank or not
                 String actions = "";
                 String response = "";
-                if(choice.equals("Add")){
-                    try{
-                        actions += "|" + date.getValue().toString() + "|" + timeSlot.getValue().toString() + "|" + room.getText() + "|" + module.getText();
-                        response = controller.send(choice+actions);
-                    } catch (Exception ex) {
-                        System.out.println(ex);
-                    }
-                }
-                else if(choice.equals("Remove")){
-                    try{
-                        actions += "|" + date.getValue().toString() + "|" + timeSlot.getValue().toString() + "|" + room.getText();
-                        response = controller.send(choice+actions);
-                    } catch (Exception ex) {
-                        System.out.println(ex);
-                    }
+                if(choice.equals("Add") || choice.equals("Remove")){
+                    actions += "|" + date.getValue().toString() + "|" + timeSlot.getValue().toString() + "|" + room.getText() + "|" + module.getText() + " ";
+                    response = controller.send(choice+actions);
                 }
                 else{
                     response = controller.send(choice);
                 }
+                controller.recieve(choice);
+                //Appends Server response to log
                 log.appendText(response + "\n");
             }
         };
 
         EventHandler<ActionEvent> stopEvent = new EventHandler<ActionEvent>() {
             public void handle(ActionEvent e) {
-
+                String response = controller.stopEvent("STOP");
             }
         };
 
         EventHandler<ActionEvent> clearEvent = new EventHandler<ActionEvent>() {
             public void handle(ActionEvent e) {
+                String response = controller.send("CLEAR");
                 log.deleteText(0, log.getLength());
             }
         };
@@ -136,11 +124,13 @@ public class MainView extends Application {
         connect.setOnAction(connectEvent);
 
     }
+    //ADD|DAY|TIME|ROOM|MODULE
+    //DAY|TIME|ROOM|MODULE
+    //TIME|ROOM|MODULE
+    public void displaySchedule(List<List<String>> timetable){
 
-    public void displaySchedule(){
-            ScheduleDisplay scheduleDisplay = new ScheduleDisplay();
-            Stage displayStage = new Stage();
-            displayStage.show();
-            scheduleDisplay.start(displayStage);
+
+        ScheduleDisplay scheduleDisplay = new ScheduleDisplay();
+            scheduleDisplay.timetable(timetable);
     }
 }

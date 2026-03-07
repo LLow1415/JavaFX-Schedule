@@ -12,8 +12,10 @@ import javafx.scene.layout.Priority;
 import javafx.stage.Stage;
 
 import java.util.Arrays;
+import java.util.List;
 
 public class ScheduleDisplay extends Application {
+    private List<List<String>> timetable;
     private final Button[][] timetableButtons = new Button[9][6];
     private final String[][] timetableData = new String[9][6];
     GridPane currentGrid;
@@ -68,10 +70,6 @@ public class ScheduleDisplay extends Application {
             currentGrid.add(lblTime, 0, i + 1);
         }
 
-        // fill array with empty string
-        for (String[] timetableArray : timetableData) {
-            Arrays.fill(timetableArray, "");
-        }
 
         for (int i = 0; i < timetableData.length; i++) {
             for (int j = 1; j < timetableData[i].length; j++) {
@@ -91,5 +89,25 @@ public class ScheduleDisplay extends Application {
                 currentGrid.add(btnData, j, i + 1);
             }
         }
+    }
+
+
+    //Fills up the TimetableArray, first with empty strings, then with the info requested from the server
+    public void timetable(List<List<String>> timetableFiller){
+        // fill array with empty string
+        for (String[] timetableArray : timetableData) {
+            Arrays.fill(timetableArray, "");
+        }
+
+        for(int i = 0; i<timetableFiller.size(); i++){
+            int hourPos = Integer.parseInt(timetableFiller.get(i).get(0));
+            int dayPos = Integer.parseInt(timetableFiller.get(i).get(1));
+            String info = timetableFiller.get(i).get(2)+"\n"+timetableFiller.get(i).get(3);
+            timetableData[hourPos][dayPos] = info;
+
+        }
+
+        Stage stage = new Stage();
+        start(stage);
     }
 }

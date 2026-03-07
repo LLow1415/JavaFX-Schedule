@@ -150,6 +150,8 @@ public class displaySchedule extends Application {
         for (String[] timetableArray : timetableData) {
             Arrays.fill(timetableArray, "");
         }
+        //Days on right, Hours on left
+        timetableData[0][1] = "bee";
 
         // create buttons for each cell in the timetable
         for (int i = 0; i < timetableData.length; i++) {

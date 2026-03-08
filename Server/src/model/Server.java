@@ -56,6 +56,7 @@ public class Server {
     }
 
     public void sendMessage(String response){
+        System.out.println("Before send "+response);
         this.out.println(response);
     }
 
@@ -88,7 +89,6 @@ public class Server {
     //Action|Day|Time|Room|Module
     public String addLecture(String action){
         String module = action.substring(action.lastIndexOf('|')+1);
-        System.out.println("MODULE NAME: " +module);
         if(moduleCheck(module)){
             return "ERROR, COURSE ALREADY HAS 5 MODULES";
         }
@@ -100,14 +100,16 @@ public class Server {
                 return "ERROR, LECTURE OVERLAPS";
             }
         }
-        //ADD|DAY|TIMESLOT|ROOM|MODULE
-        //DAY|TIMESLOT|ROOM|MODULE
+
+        //Adds Modules to Schedule.txt
         try(FileWriter writer = new FileWriter("Schedule.txt",true)){
             schedule.add(action);
             writer.append(action+"\n");
             return action+" Successfully Added";
         } catch (Exception e) {
+            System.out.println("Unable to Find Schedule.txt: " +e);
             throw new RuntimeException(e);
+
         }
     }
     //DAY|TIMESLOT|ROOM|MODULE
@@ -130,11 +132,24 @@ public class Server {
     }
 
     public ArrayList<String> getTimeTable(){
-        try(FileReader reader = new FileReader("Schedule.txt")) {
-            schedule = new ArrayList<String>(reader.readAllLines());
-            return schedule;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        File scheduleFile = new File("Schedule.txt");
+        if(scheduleFile.exists()){
+            try(FileReader reader = new FileReader("Schedule.txt")) {
+                schedule = new ArrayList<String>(reader.readAllLines());
+                return schedule;
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        } else{
+            try{
+                scheduleFile = new File("Schedule.txt");
+                scheduleFile.createNewFile();
+                schedule = getTimeTable();
+                return schedule;
+            } catch (IOException ex) {
+                System.out.println("Unable to Create Schedule.txt: " +ex);
+                throw new RuntimeException(ex);
+            }
         }
     }
 
@@ -154,16 +169,29 @@ public class Server {
     }
 
     public boolean moduleCheck(String module){
-        try(FileReader reader = new FileReader("Modules.txt")) {
-            moduleCount = Integer.parseInt(String.valueOf(reader.readAllAsString().charAt(0)));
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        File moduleFile = new File("Modules.txt");
+
+        if(moduleFile.exists()){
+            try(FileReader reader = new FileReader("Modules.txt")) {
+                moduleCount = Integer.parseInt(String.valueOf(reader.readAllAsString().charAt(0)));
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        } else{
+            try{
+                moduleFile = new File("Modules.txt");
+                moduleFile.createNewFile();
+                FileWriter writer = new FileWriter("Modules.txt");
+                writer.append("0");
+            } catch (IOException ex) {
+                System.out.println("Unable to Create Modules.txt: " +ex);
+                throw new RuntimeException(ex);
+            }
         }
 
         String sentModule;
         for(int i = 0; i< schedule.size(); i++){
             sentModule = schedule.get(i).substring(schedule.get(i).lastIndexOf('|')+1);
-            System.out.println("Module: " +sentModule);
             if(module.equals(sentModule)){
                 return false;
             }

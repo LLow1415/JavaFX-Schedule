@@ -31,7 +31,7 @@ public class ServerController {
             switch (choice) {
                 case "Add" -> {
                     String serverResponse = server.addLecture(action);
-                    view.status(serverResponse+": "+message);
+                    view.status(serverResponse);
                     server.sendMessage(serverResponse);
                 }
                 case "Remove" -> {

@@ -7,23 +7,40 @@ import java.io.*;
 import java.util.*;
 import java.io.FileWriter;
 import java.util.ArrayList;
-import java.io.BufferedWriter;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.RecursiveAction;
 
 public class Server {
     private PrintWriter out;
     private Socket socket = null;
     private ServerSocket serverSocket = null;
     private ArrayList<String> schedule = new ArrayList<>();
-    //private ArrayList<String> moduleList = new ArrayList<>();
     private int moduleCount = 0;
+    private static final List<String> EARLY_SLOTS = List.of("09:00-10:00", "10:00-11:00", "11:00-12:00", "12:00-13:00", "13:00-14:00");
 
     public Server(int port) {
-        //Starts server and waits for a connection
+        try{
+            serverSocket = new ServerSocket(port);
+        }
+        catch(IOException i){
+            System.out.println(i);
+        }
+    }
+
+    public Socket accept(){
+        try {
+            return serverSocket.accept();
+        } catch(IOException i) {
+            System.out.println(i);
+            return null;
+        }
+    }
+
+    public Server(Socket socket){
         try
         {
-            serverSocket = new ServerSocket(port);
-            socket = serverSocket.accept();
-            out = new PrintWriter(socket.getOutputStream(), true);
+            this.socket = socket;//serverSocket.accept();
+            this.out = new PrintWriter(socket.getOutputStream(), true);
         }
         catch(IOException i)
         {
@@ -31,10 +48,11 @@ public class Server {
         }
     }
 
-    public String closeConnection(){
+    public void closeConnection(){
         try {
+            sendMessage("Connection Terminated");
             socket.close();
-            return "Connection Terminated";
+            serverSocket.close();
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -56,7 +74,6 @@ public class Server {
     }
 
     public void sendMessage(String response){
-        System.out.println("Before send "+response);
         this.out.println(response);
     }
 
@@ -66,8 +83,8 @@ public class Server {
             if (message.contains("Add") || message.contains("Remove")) {
                 String choice = message.substring(0, message.indexOf('|'));
                 return choice;
-            } else if (message.equals("Display") || message.equals("CLEAR") || message.equals("STOP")) {
-                System.out.println("DISPLAY TEST");
+            } else if (message.equals("Display") || message.equals("CLEAR") || message.equals("STOP")|| message.equals("Early Lectures")){
+                //System.out.println("DISPLAY TEST");
                 return message;
 
             } else{
@@ -93,9 +110,12 @@ public class Server {
             return "ERROR, COURSE ALREADY HAS 5 MODULES";
         }
 
-        String overlapCheck = action.substring(0,action.lastIndexOf('|')+1);
+        //DAY|TIME|ROOM
+        String overlapCheck = action.substring(0,action.lastIndexOf('|'));
+        overlapCheck = overlapCheck.substring(0,overlapCheck.lastIndexOf('|'));
         for(String s: schedule){
-            String overlapCheckServer = s.substring(0,s.lastIndexOf('|')+1);
+            String overlapCheckServer = s.substring(0,s.lastIndexOf('|'));
+            overlapCheckServer = overlapCheckServer.substring(0,overlapCheckServer.lastIndexOf('|'));
             if(overlapCheckServer.equals(overlapCheck)){
                 return "ERROR, LECTURE OVERLAPS";
             }
@@ -114,7 +134,6 @@ public class Server {
     }
     //DAY|TIMESLOT|ROOM|MODULE
     public String removeLecture(String action){
-        //String lectureCheck = action.substring(0,action.lastIndexOf('|'));
         for(String s: schedule) {
             if(s.equals(action)) {
                 try(FileWriter writer = new FileWriter("Schedule.txt")){
@@ -129,6 +148,34 @@ public class Server {
             }
         }
         return "ERROR, LECTURE DOES NOT EXIST";
+    }
+
+    public String earlyLectures(){
+        getTimeTable(); // sync in-memory schedule from file
+
+        if (schedule.isEmpty()) return "Schedule is empty, nothing to shift.";
+
+        // Get distinct days from schedule
+        List<String> days = new ArrayList<>();
+        for (String lecture : schedule) {
+            String day = lecture.split("\\|")[0];
+            if (!days.contains(day)) {
+                days.add(day);
+            }
+        }
+
+        ForkJoinPool pool = new ForkJoinPool();
+        pool.invoke(new EarlyLecturesTask(days, 0, days.size() - 1));
+        pool.shutdown();
+
+        // Persist updated schedule to file
+        try (FileWriter writer = new FileWriter("Schedule.txt")) {
+            for (String s : schedule) writer.append(s).append("\n");
+        } catch (Exception e) {
+            return "ERROR saving: " + e.getMessage();
+        }
+
+        return "EARLY_DONE|" + schedule.toString();
     }
 
     public ArrayList<String> getTimeTable(){
@@ -206,6 +253,82 @@ public class Server {
             return false;
         }
         return true;
+    }
+
+    private class EarlyLecturesTask extends RecursiveAction {
+
+        private final List<String> days; // list of distinct days to process
+        private final int left;
+        private final int right;
+
+        EarlyLecturesTask(List<String> days, int left, int right) {
+            this.days  = days;
+            this.left  = left;
+            this.right = right;
+        }
+
+        @Override
+        protected void compute() {
+
+            // When down to one day
+            if (left == right) {
+                shiftDay(days.get(left));
+                return;
+            }
+
+            int mid = (left + right) / 2;
+
+            EarlyLecturesTask leftTask  = new EarlyLecturesTask(days, left, mid);
+            EarlyLecturesTask rightTask = new EarlyLecturesTask(days, mid + 1, right);
+
+            leftTask.fork();     // left half of days on another thread
+            rightTask.compute(); // right half of days on this thread
+            leftTask.join();     // wait for left thread to finish
+        }
+
+        // Shifts all lectures for a single day to early slots
+        private void shiftDay(String day) {
+            List<String> dayLectures = new ArrayList<>();
+            synchronized (schedule) {
+                for (String s : schedule) {
+                    if (s.split("\\|")[0].equals(day)) {
+                        dayLectures.add(s);
+                    }
+                }
+            }
+
+            Set<String> usedEarlySlots = new HashSet<>();
+
+            // Mark any early slots already in use
+            for (String lecture : dayLectures) {
+                String[] parts = lecture.split("\\|");
+                if (EARLY_SLOTS.contains(parts[1])) {
+                    usedEarlySlots.add(parts[1]);
+                }
+            }
+
+            for (String lecture : dayLectures) {
+                String[] parts = lecture.split("\\|");
+
+                // Already in an early slot, skip
+                if (EARLY_SLOTS.contains(parts[1])) {
+                    continue;
+                }
+
+                // Find the first free early slot
+                for (String slot : EARLY_SLOTS) {
+                    if (!usedEarlySlots.contains(slot)) {
+                        String shifted = parts[0] + "|" + slot + "|" + parts[2] + "|" + parts[3];
+                        int i = schedule.indexOf(lecture);
+                        if (i != -1) {
+                            schedule.set(i, shifted);
+                        }
+                        usedEarlySlots.add(slot);
+                        break;
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -1,0 +1,4 @@
+Monday|09:00-10:00|room2|module2 
+Tuesday|10:00-11:00|roomwhatever|module3 
+Monday|10:00-11:00|room1|module1 
+Tuesday|09:00-10:00|room4|module4 

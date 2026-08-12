@@ -4,6 +4,11 @@ import model.GetAddress;
 import model.Server;
 import view.ServerView;
 
+import java.net.Socket;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class ServerController {
     private Server server;
     private ServerView view;
@@ -12,57 +17,17 @@ public class ServerController {
         this.view = view;
     }
 
-    public void start(int port){
+    public void start(int port, int threadLimit) {
         GetAddress address = new GetAddress();
-        view.serverStartup(port,address.getAddress());
+        view.serverStartup(port, address.getAddress());
         server = new Server(port);
-        server.getTimeTable();
-        view.serverConnected();
-        boolean more = true;
 
-        while(more){
-            String message = server.receiveMessage();
-            if(message.equals(null)){
+        ExecutorService threadPool = Executors.newFixedThreadPool(threadLimit);
 
-            }
-            String choice = server.processChoice(message);
-            String action = server.processAction(message);
-
-            switch (choice) {
-                case "Add" -> {
-                    String serverResponse = server.addLecture(action);
-                    view.status(serverResponse);
-                    server.sendMessage(serverResponse);
-                }
-                case "Remove" -> {
-                    String serverResponse = server.removeLecture(action);
-                    view.status(message+serverResponse);
-                    server.sendMessage(serverResponse);
-                }
-                case "Display" -> {
-                    String scheduleString = "";
-                    for(String s: server.getTimeTable()){
-                        scheduleString = scheduleString + s + "$";
-                    }
-                    view.status(message);
-                    server.sendMessage(scheduleString);
-                }
-                case "CLEAR" -> {
-                    server.clear();
-                    view.status(message);
-                    server.sendMessage("Successfully Cleared");
-                }
-                case "STOP" -> {
-                    view.status(message);
-                    more = false;
-                }
-                default -> {
-                    view.error(message);
-                    server.sendMessage("ActionNotFound");
-                }
-            }
+        while(true) {
+            Socket clientSocket = server.accept(); // BLOCKS until someone connects
+            Server clientServer = new Server(clientSocket);
+            threadPool.submit(new ThreadController(clientServer, view));
         }
-        server.closeConnection();
     }
-
 }

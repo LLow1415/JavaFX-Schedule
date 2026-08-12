@@ -38,7 +38,7 @@ public class MainView extends Application {
         HBox buttonBox = new HBox();
         outputBox.getChildren().add(connectionView);
 
-        String actions[] = {"Add", "Remove", "Display", "Switchw"};
+        String actions[] = {"Add", "Remove", "Display", "Early Lectures", "Switch"};
         ComboBox action = new ComboBox(FXCollections.observableArrayList(actions));
         TilePane actionBG = new TilePane(action);
 
@@ -124,6 +124,7 @@ public class MainView extends Application {
         connect.setOnAction(connectEvent);
 
     }
+
     //ADD|DAY|TIME|ROOM|MODULE
     //DAY|TIME|ROOM|MODULE
     //TIME|ROOM|MODULE

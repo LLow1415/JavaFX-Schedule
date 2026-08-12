@@ -8,10 +8,20 @@ import javafx.stage.Stage;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import javafx.concurrent.Task;
 
-public class MainController {
+public class MainController extends Task<String>{
     private Client model = new Client();
     private MainView view;
+    private String n;
+
+    @Override
+    protected String call() throws Exception {
+        updateMessage("    Processing... ");
+        String result = recieve(n);
+        updateMessage("    Done.  ");
+        return result;
+    }
 
     public MainController(Client model, MainView view){
         this.model = model;
@@ -26,6 +36,7 @@ public class MainController {
     }
 
     public String recieve(String message) {
+        n = message;
         String response = model.recieveMessage();
 
         if (message.equals("Display")) {
@@ -66,3 +77,5 @@ public class MainController {
         }
     }
 }
+
+

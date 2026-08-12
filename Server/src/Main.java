@@ -12,7 +12,7 @@ public class Main {
     {
         ServerView view = new ServerCLI();
         ServerController controller = new ServerController(view);
-        controller.start(5000);
+        controller.start(6000, 16);
 
     }
 
